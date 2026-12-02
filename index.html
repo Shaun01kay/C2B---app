@@ -842,6 +842,13 @@ async function loadEnquiries(){
 
   
 
+
+
+  
+
+      
+    
+      
 async function loadCustomerEnquiries(){
   const list=$('customerEnquiriesList');
   list.innerHTML='<p>Loading your enquiries...</p>';
@@ -872,7 +879,7 @@ async function loadCustomerEnquiries(){
 
   const {data:quotes,error:quotesError}=await client
     .from('business_quotes')
-    .select('id,quote_request_id,amount,currency,message,valid_until,created_at')
+    .select('id,quote_request_id,amount,currency,message,valid_until,created_at,status')
     .eq('customer_id',user.id)
     .order('created_at',{ascending:false});
 
@@ -898,6 +905,38 @@ async function loadCustomerEnquiries(){
         currency:'ZAR'
       });
 
+      const quoteStatus=quote.status||'pending';
+
+      const responseLabel=
+        quoteStatus==='accepted'?'Accepted':
+        quoteStatus==='declined'?'Declined':
+        'Pending your response';
+
+      const responseClass=
+        quoteStatus==='accepted'?'success':
+        quoteStatus==='declined'?'error':
+        '';
+
+      let responseButtons='';
+
+      if(quoteStatus==='pending'){
+        responseButtons=`
+          <button type="button"
+            class="customer-quote-response"
+            data-quote-id="${escapeHTML(quote.id)}"
+            data-response="accepted">
+            Accept Quote
+          </button>
+
+          <button type="button"
+            class="customer-quote-response secondary"
+            data-quote-id="${escapeHTML(quote.id)}"
+            data-response="declined">
+            Decline Quote
+          </button>
+        `;
+      }
+
       quoteHTML=`
         <div class="business-card">
           <h3>Quotation received</h3>
@@ -921,6 +960,15 @@ async function loadCustomerEnquiries(){
             <strong>Received:</strong>
             ${escapeHTML(new Date(quote.created_at).toLocaleDateString())}
           </p>
+
+          <p>
+            <strong>Quote response:</strong>
+            <span class="status-badge ${responseClass}">
+              ${responseLabel}
+            </span>
+          </p>
+
+          ${responseButtons}
         </div>
       `;
     }
@@ -956,7 +1004,59 @@ async function loadCustomerEnquiries(){
       </div>
     `;
   }).join('');
+
+  list.querySelectorAll('.customer-quote-response').forEach(button=>{
+    button.onclick=async()=>{
+      const quoteId=button.dataset.quoteId;
+      const response=button.dataset.response;
+
+      if(!['accepted','declined'].includes(response)){
+        return;
+      }
+
+      const relatedButtons=list.querySelectorAll(
+        '.customer-quote-response[data-quote-id="'+quoteId+'"]'
+      );
+
+      relatedButtons.forEach(b=>b.disabled=true);
+
+      say('Saving your quote response...');
+
+      try{
+        const {data:updatedQuote,error:updateError}=await client
+          .from('business_quotes')
+          .update({status:response})
+          .eq('id',quoteId)
+          .eq('customer_id',user.id)
+          .eq('status','pending')
+          .select('id,status')
+          .maybeSingle();
+
+        if(updateError){
+          throw updateError;
+        }
+
+        if(!updatedQuote){
+          throw new Error('This quotation has already received a response. Refresh your enquiries.');
+        }
+
+        say(
+          response==='accepted'
+            ? 'You have accepted the quotation.'
+            : 'You have declined the quotation.'
+        );
+
+        await loadCustomerEnquiries();
+
+      }catch(e){
+        console.error(e);
+        say('Could not save your response: '+e.message);
+        relatedButtons.forEach(b=>b.disabled=false);
+      }
+    };
+  });
 }
+
 
 
 
