@@ -1050,6 +1050,7 @@ alert('Accept/Decline button clicked!');
         await loadCustomerEnquiries();
 
       }catch(e){
+alert('Database error: '+e.message);
         console.error(e);
         say('Could not save your response: '+e.message);
         relatedButtons.forEach(b=>b.disabled=false);
