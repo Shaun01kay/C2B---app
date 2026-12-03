@@ -1007,6 +1007,7 @@ async function loadCustomerEnquiries(){
 
   list.querySelectorAll('.customer-quote-response').forEach(button=>{
     button.onclick=async()=>{
+alert('Accept/Decline button clicked!');
       const quoteId=button.dataset.quoteId;
       const response=button.dataset.response;
 
