@@ -613,6 +613,14 @@ function renderBusinessEnquiries(){
   list.innerHTML=filtered.map(q=>{
     const status=q.status||'new';
     const info=getStatusInfo(status);
+const quoteResponse=q.quote_response_status||'Not quoted';
+
+const quoteResponseLabel={
+  pending:'Pending',
+  accepted:'Accepted',
+  declined:'Declined',
+  'Not quoted':'Not quoted'
+}[quoteResponse]||quoteResponse;
 
     const received=new Date(q.created_at);
     const receivedText=received.toLocaleString();
@@ -667,6 +675,10 @@ function renderBusinessEnquiries(){
         <div class="status-badge ${info.className}">
           ${info.label}
         </div>
+<p>
+  <strong>Quotation response:</strong>
+  ${escapeHTML(quoteResponseLabel)}
+</p>
 
         <p>
           <strong>Received:</strong>
@@ -831,7 +843,25 @@ async function loadEnquiries(){
     return;
   }
 
-  businessEnquiries=data||[];
+  const {data:quotes,error:quotesError}=await client
+  .from('business_quotes')
+  .select('quote_request_id,status')
+  .eq('business_id',user.id);
+
+if(quotesError){
+  console.error('Could not load quotation responses:',quotesError);
+}
+
+businessEnquiries=(data||[]).map(q=>{
+  const quote=(quotes||[]).find(item=>
+    item.quote_request_id===q.id
+  );
+
+  return {
+    ...q,
+    quote_response_status:quote?quote.status:null
+  };
+});
 
   renderBusinessEnquiries();
 }
