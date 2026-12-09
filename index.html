@@ -575,7 +575,16 @@ function renderBusinessEnquiries(){
     const status=q.status||'new';
     if(counts[status]!==undefined)counts[status]++;
   });
+const quotationCounts={
+  total:businessEnquiries.filter(q=>q.quote_response_status).length,
+  pending:businessEnquiries.filter(q=>q.quote_response_status==='pending').length,
+  accepted:businessEnquiries.filter(q=>q.quote_response_status==='accepted').length,
+  declined:businessEnquiries.filter(q=>q.quote_response_status==='declined').length
+};
 
+const acceptedRevenue=businessEnquiries
+  .filter(q=>q.quote_response_status==='accepted')
+  .reduce((sum,q)=>sum+Number(q.quote_amount||0),0);
   $('leadSummary').innerHTML=`
     <strong>Total leads:</strong> ${counts.all}
     <br>
@@ -882,9 +891,10 @@ businessEnquiries=(data||[]).map(q=>{
   );
 
   return {
-    ...q,
-    quote_response_status:quote?quote.status:null
-  };
+  ...q,
+  quote_response_status:quote?quote.status:null,
+  quote_amount:quote?Number(quote.amount):0
+};
 });
 
   renderBusinessEnquiries();
