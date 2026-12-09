@@ -868,7 +868,7 @@ async function loadEnquiries(){
 
   const {data:quotes,error:quotesError}=await client
   .from('business_quotes')
-  .select('quote_request_id,status,amount,currency')
+  .select('quote_request_id,status,amount,currency,created_at')
   .eq('business_id',user.id);
 
 if(quotesError){
@@ -885,6 +885,64 @@ const quotationCounts={
 const acceptedRevenue=(quotes||[])
   .filter(q=>q.status==='accepted')
   .reduce((sum,q)=>sum+Number(q.amount||0),0);
+const monthlyPerformance=[];
+
+for(let i=5;i>=0;i--){
+  const monthDate=new Date();
+  monthDate.setDate(1);
+  monthDate.setMonth(monthDate.getMonth()-i);
+
+  const year=monthDate.getFullYear();
+  const month=monthDate.getMonth();
+
+  const enquiries=businessEnquiries.filter(q=>{
+    const d=new Date(q.created_at);
+    return d.getFullYear()===year&&d.getMonth()===month;
+  }).length;
+
+  const quotations=businessEnquiries.filter(q=>{
+    if(!q.quote_created_at)return false;
+    const d=new Date(q.quote_created_at);
+    return d.getFullYear()===year&&d.getMonth()===month;
+  }).length;
+
+  const monthQuotes=businessEnquiries.filter(q=>{
+  if(!q.quote_created_at)return false;
+  const d=new Date(q.quote_created_at);
+  return d.getFullYear()===year&&d.getMonth()===month;
+});
+
+const accepted=monthQuotes.filter(q=>
+  q.quote_response_status==='accepted'
+).length;
+
+const declined=monthQuotes.filter(q=>
+  q.quote_response_status==='declined'
+).length;
+
+const decided=accepted+declined;
+
+const acceptanceRate=decided
+  ? Math.round((accepted/decided)*100)
+  : 0;
+
+const revenue=monthQuotes
+  .filter(q=>q.quote_response_status==='accepted')
+  .reduce((sum,q)=>sum+Number(q.quote_amount||0),0);
+
+monthlyPerformance.push({
+  label:monthDate.toLocaleDateString('en-ZA',{
+    month:'short',
+    year:'2-digit'
+  }),
+  enquiries,
+  quotations,
+  accepted,
+  declined,
+  acceptanceRate,
+  revenue
+});
+}
 businessEnquiries=(data||[]).map(q=>{
   const quote=(quotes||[]).find(item=>
     item.quote_request_id===q.id
@@ -893,7 +951,8 @@ businessEnquiries=(data||[]).map(q=>{
   return {
   ...q,
   quote_response_status:quote?quote.status:null,
-  quote_amount:quote?Number(quote.amount):0
+  quote_amount:quote?Number(quote.amount):0,
+  quote_created_at:quote?quote.created_at:null
 };
 });
 
